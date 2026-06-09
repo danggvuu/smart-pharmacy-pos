@@ -1,29 +1,34 @@
-import { useState } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import Sidebar from './components/Sidebar';
-import ChatInterface from './components/ChatInterface';
-import PatientList from './components/PatientList';
-import PatientForm from './components/PatientForm';
-import PDFUpload from './components/PDFUpload';
+import React, { useState } from "react";
+import Layout from "./components/Layout";
+import Dashboard from "./components/Dashboard";
+import POS from "./components/POS";
+import Inventory from "./components/Inventory";
+import OrderHistory from "./components/OrderHistory";
+import Chatbot from "./components/Chatbot";
 
 function App() {
-    return (
-        <Router>
-            <div className="flex h-screen bg-gray-50">
-                <Sidebar />
+  // Quản lý tab đang hiển thị hoạt động
+  const [activeTab, setActiveTab] = useState("dashboard");
 
-                <main className="flex-1 overflow-y-auto p-6">
-                    <Routes>
-                        <Route path="/" element={<Navigate to="/add-patient" replace />} />
-                        <Route path="/chat" element={<ChatInterface />} />
-                        <Route path="/patients" element={<PatientList />} />
-                        <Route path="/add-patient" element={<PatientForm />} />
-                        <Route path="/upload" element={<PDFUpload />} />
-                    </Routes>
-                </main>
-            </div>
-        </Router>
-    );
+  return (
+    <Layout activeTab={activeTab} setActiveTab={setActiveTab}>
+      <div style={{ display: activeTab === "dashboard" ? "block" : "none" }}>
+        <Dashboard activeTab={activeTab} setActiveTab={setActiveTab} />
+      </div>
+      <div style={{ display: activeTab === "pos" ? "block" : "none" }}>
+        <POS activeTab={activeTab} />
+      </div>
+      <div style={{ display: activeTab === "inventory" ? "block" : "none" }}>
+        <Inventory activeTab={activeTab} />
+      </div>
+      <div style={{ display: activeTab === "history" ? "block" : "none" }}>
+        <OrderHistory activeTab={activeTab} />
+      </div>
+      <div style={{ display: activeTab === "chatbot" ? "block" : "none" }}>
+        <Chatbot activeTab={activeTab} />
+      </div>
+    </Layout>
+  );
 }
 
 export default App;

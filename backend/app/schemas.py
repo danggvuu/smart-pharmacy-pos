@@ -1,57 +1,95 @@
-from pydantic import BaseModel
-from typing import Optional, List
-from datetime import date, datetime
+"""
+Pydantic Schemas - Xác thực dữ liệu và định nghĩa dữ liệu đầu ra API.
+"""
+from datetime import datetime
+from typing import List, Optional
+from pydantic import BaseModel, Field
 
-# --- SCHEMAS CHO LƯỢT KHÁM ---
-class LuotKhamBase(BaseModel):
-    TrieuChung: Optional[str] = None
-    BenhDanh: Optional[str] = None
-    ChungDanh: Optional[str] = None
-    BaiThuoc: Optional[str] = None
-    ChamCuuXoaBop: Optional[str] = None
-    CheDoAnUongSinhHoat: Optional[str] = None
-    LoiDanBacSi: Optional[str] = None
+# ── SCHEMAS CHO THUỐC ────────────────────────────────────────────────
+class ThuocBase(BaseModel):
+    SKU: str
+    TenThuoc: str
+    TenWeb: Optional[str] = None
+    ThanhPhan: Optional[str] = None
+    HangSanXuat: Optional[str] = None
+    QuyCach: Optional[str] = None
+    DangBaoChe: Optional[str] = None
+    GiaBan: int = 0
+    DonViTinh: Optional[str] = None
+    DanhMuc: Optional[str] = None
+    AnhDaiDien: Optional[str] = None
+    SoLuongTon: int = 100
 
-class LuotKhamCreate(LuotKhamBase):
+class ThuocCreate(ThuocBase):
     pass
 
-class LuotKhamResponse(LuotKhamBase):
-    LuotKhamID: int
-    BenhNhanID: int
-    NgayKham: datetime
+class ThuocUpdate(BaseModel):
+    TenThuoc: Optional[str] = None
+    ThanhPhan: Optional[str] = None
+    GiaBan: Optional[int] = None
+    SoLuongTon: Optional[int] = None
+    AnhDaiDien: Optional[str] = None
+
+class ThuocResponse(ThuocBase):
+    ID: int
+    DaBan: int
 
     class Config:
         from_attributes = True
 
-# --- SCHEMAS CHO BỆNH NHÂN ---
-class BenhNhanBase(BaseModel):
-    # I. THÔNG TIN HÀNH CHÍNH
-    HoTen: str
-    NgaySinh: Optional[date] = None
-    GioiTinh: Optional[str] = None
-    CCCD: str  # Required để check trùng
-    DiaChi: Optional[str] = None
-    SDT: Optional[str] = None
-    NgheNghiep: Optional[str] = None
-    MaBHYT: Optional[str] = None
-    LienHeKhanCap: Optional[str] = None
 
-    # II. TIỀN SỬ
-    TienSuBanThan: Optional[str] = None
-    TienSuGiaDinh: Optional[str] = None
+class PaginatedThuocResponse(BaseModel):
+    total: int
+    page: int
+    limit: int
+    items: List[ThuocResponse]
+    categories: List[str]
 
-class BenhNhanCreate(BenhNhanBase):
-    # Khi tạo bệnh nhân mới, có thể tạo luôn lượt khám đầu tiên
-    LuotKhamDau: Optional[LuotKhamCreate] = None
 
-class BenhNhanUpdate(BenhNhanBase):
-    pass
+# ── SCHEMAS CHO CHI TIẾT ĐƠN HÀNG ────────────────────────────────────
+class ChiTietDonHangBase(BaseModel):
+    ThuocID: int
+    SoLuong: int = Field(..., gt=0)
 
-class BenhNhanResponse(BenhNhanBase):
+class ChiTietDonHangCreate(ChiTietDonHangBase):
+    GiaBanCustom: Optional[int] = None
+
+class ChiTietDonHangResponse(BaseModel):
     ID: int
-    MaBenhNhan: Optional[str] = None # Có thể null lúc mới insert xong chưa refresh
+    ThuocID: int
+    SoLuong: int
+    GiaBanLucMua: int
+    thuoc: Optional[ThuocResponse] = None
+
+    class Config:
+        from_attributes = True
+
+
+# ── SCHEMAS CHO ĐƠN HÀNG (HÓA ĐƠN) ───────────────────────────────────
+class DonHangCreate(BaseModel):
+    TenKhachHang: Optional[str] = "Khách vãng lai"
+    Items: List[ChiTietDonHangCreate]
+
+class DonHangResponse(BaseModel):
+    ID: int
+    MaDonHang: str
+    TenKhachHang: str
+    TongTien: int
     NgayTao: datetime
-    luot_khams: List[LuotKhamResponse] = []
+    details: List[ChiTietDonHangResponse] = []
+
+    class Config:
+        from_attributes = True
+
+
+# ── SCHEMAS CHO ĐƠN THUỐC ĐÃ QUÉT ────────────────────────────────────
+class DonThuocResponse(BaseModel):
+    ID: int
+    TenKhachHang: Optional[str] = None
+    TenBacSi: Optional[str] = None
+    DuongDanAnh: str
+    KetQuaAI: Optional[str] = None
+    NgayQuet: datetime
 
     class Config:
         from_attributes = True

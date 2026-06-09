@@ -20,7 +20,11 @@ Thumbs.db
 
 # Backend specific
 backend/venv/
-backend/__pycache__/
+**/__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
 backend/storage/vector_db/
 backend/*.db
 backend/test_log.txt
@@ -30,3 +34,7 @@ backend/status_log.txt
 frontend/node_modules/
 frontend/dist/
 frontend/build/
+
+# Scratch directory
+scratch/
+

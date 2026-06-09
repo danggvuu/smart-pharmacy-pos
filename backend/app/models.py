@@ -1,61 +1,70 @@
-from sqlalchemy import Column, Integer, String, Date, DateTime, Text
+"""
+SQLAlchemy Models - Định nghĩa cấu trúc cơ sở dữ liệu SQLite.
+"""
 from datetime import datetime
-from .database import Base
-
-from sqlalchemy import Column, Integer, String, Date, DateTime, Text, ForeignKey, Computed, Unicode, UnicodeText
+from sqlalchemy import Column, Integer, String, DateTime, ForeignKey
 from sqlalchemy.orm import relationship
-from datetime import datetime
-from .database import Base
+from app.database import Base
 
-class BenhNhan(Base):
-    __tablename__ = "BenhNhan"
+class Thuoc(Base):
+    """Bảng lưu trữ danh mục thuốc và vật tư y tế."""
+    __tablename__ = "Thuoc"
 
-    # ID tự tăng
     ID = Column(Integer, primary_key=True, index=True)
-    
-    # MaBenhNhan là computed column trong DB (BNxxxxx)
-    # Chúng ta map nó để đọc, nhưng không insert/update
-    MaBenhNhan = Column(String(20), Computed(''), nullable=True) 
-    
-    # I. THÔNG TIN HÀNH CHÍNH
-    HoTen = Column(Unicode(100), nullable=False)
-    NgaySinh = Column(Date)
-    GioiTinh = Column(Unicode(10))
-    CCCD = Column(String(20), unique=True, nullable=False)
-    DiaChi = Column(Unicode(255))
-    SDT = Column(String(20)) # SĐT is numbers, String is fine but Unicode doesn't hurt.
-    NgheNghiep = Column(Unicode(100))
-    MaBHYT = Column(String(25))
-    LienHeKhanCap = Column(Unicode(255))
+    SKU = Column(String(50), unique=True, index=True, nullable=False)
+    TenThuoc = Column(String(255), nullable=False)
+    TenWeb = Column(String(500))
+    ThanhPhan = Column(String(1000))
+    HangSanXuat = Column(String(255))
+    QuyCach = Column(String(255))
+    DangBaoChe = Column(String(255))
+    GiaBan = Column(Integer, default=0)
+    DonViTinh = Column(String(50))
+    DanhMuc = Column(String(255))
+    AnhDaiDien = Column(String(500))
+    SoLuongTon = Column(Integer, default=100)
+    DaBan = Column(Integer, default=0)
 
-    # II. TIỀN SỬ (Gắn liền với bệnh nhân)
-    TienSuBanThan = Column(UnicodeText)
-    TienSuGiaDinh = Column(UnicodeText)
-    
+    # Quan hệ
+    items = relationship("ChiTietDonHang", back_populates="thuoc")
+
+
+class DonHang(Base):
+    """Bảng lưu trữ hóa đơn bán hàng."""
+    __tablename__ = "DonHang"
+
+    ID = Column(Integer, primary_key=True, index=True)
+    MaDonHang = Column(String(50), unique=True, index=True, nullable=False)
+    TenKhachHang = Column(String(255), default="Khách vãng lai")
+    TongTien = Column(Integer, default=0)
     NgayTao = Column(DateTime, default=datetime.now)
 
-    # Relationship với LuotKham
-    luot_khams = relationship("LuotKham", back_populates="benh_nhan")
+    # Quan hệ
+    details = relationship("ChiTietDonHang", back_populates="don_hang", cascade="all, delete-orphan")
 
-class LuotKham(Base):
-    __tablename__ = "LuotKham"
 
-    LuotKhamID = Column(Integer, primary_key=True, index=True)
-    BenhNhanID = Column(Integer, ForeignKey("BenhNhan.ID"), nullable=False)
+class ChiTietDonHang(Base):
+    """Bảng liên kết hóa đơn với các mặt hàng thuốc cụ thể."""
+    __tablename__ = "ChiTietDonHang"
 
-    # III. CHẨN ĐOÁN ĐÔNG Y
-    TrieuChung = Column(UnicodeText)
-    BenhDanh = Column(Unicode(255))
-    ChungDanh = Column(Unicode(255))
+    ID = Column(Integer, primary_key=True, index=True)
+    DonHangID = Column(Integer, ForeignKey("DonHang.ID", ondelete="CASCADE"), nullable=False)
+    ThuocID = Column(Integer, ForeignKey("Thuoc.ID"), nullable=False)
+    SoLuong = Column(Integer, default=1)
+    GiaBanLucMua = Column(Integer, default=0)
 
-    # IV. ĐIỀU TRỊ
-    BaiThuoc = Column(Text)
-    ChamCuuXoaBop = Column(Text)
-    CheDoAnUongSinhHoat = Column(Text)
+    # Quan hệ
+    don_hang = relationship("DonHang", back_populates="details")
+    thuoc = relationship("Thuoc", back_populates="items")
 
-    # V. THEO DÕI
-    LoiDanBacSi = Column(Text)
-    NgayKham = Column(DateTime, default=datetime.now)
 
-    # Relationship ngược lại
-    benh_nhan = relationship("BenhNhan", back_populates="luot_khams")
+class DonThuoc(Base):
+    """Bảng lưu trữ thông tin các đơn thuốc bác sĩ được quét bằng AI."""
+    __tablename__ = "DonThuoc"
+
+    ID = Column(Integer, primary_key=True, index=True)
+    TenKhachHang = Column(String(255))
+    TenBacSi = Column(String(255))
+    DuongDanAnh = Column(String(500), nullable=False)
+    KetQuaAI = Column(String(4000))  # Lưu trữ dữ liệu JSON thô nhận từ Gemini Vision
+    NgayQuet = Column(DateTime, default=datetime.now)

@@ -1,146 +1,93 @@
-/**
- * API Service - Frontend ↔ Backend communication.
- * Sử dụng:
- * - fetch + ReadableStream cho SSE streaming (chat)
- * - axios cho REST API (patients, upload)
- */
-import axios from 'axios';
+import axios from "axios";
 
-const API_BASE_URL = '/api';
+// Đặt địa chỉ gốc của FastAPI Backend
+const API_BASE_URL = "http://localhost:8000/api";
 
-// ═══════════════════════════════════════════════════════════════
-// AXIOS INSTANCE (cho REST APIs)
-// ═══════════════════════════════════════════════════════════════
-
-const axiosInstance = axios.create({
-    baseURL: API_BASE_URL,
-    timeout: 30000,
+const apiClient = axios.create({
+  baseURL: API_BASE_URL,
+  headers: {
+    "Content-Type": "application/json",
+  },
 });
 
-
-// ═══════════════════════════════════════════════════════════════
-// API FUNCTIONS
-// ═══════════════════════════════════════════════════════════════
-
 export const api = {
+  // ── 📋 KHO THUỐC (INVENTORY) ──────────────────────────────────────
+  getMedicines: async (page = 1, limit = 10, search = "", category = "") => {
+    const params = { page, limit };
+    if (search) params.q = search;
+    if (category) params.category = category;
+    
+    const response = await apiClient.get("/medicines", { params });
+    return response.data;
+  },
 
-    // ── CHAT (SSE Streaming) ──────────────────────────────────
-    /**
-     * Chat với AI qua SSE streaming.
-     * Mỗi SSE event gọi callback onStep(event).
-     *
-     * @param {string} question - Câu hỏi user
-     * @param {Array} chatHistory - Lịch sử chat gần nhất
-     * @param {Function} onStep - Callback nhận mỗi SSE event
-     */
-    chatStream: async (question, chatHistory = [], onStep = () => { }) => {
-        const response = await fetch(`${API_BASE_URL}/chat`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                question: question,
-                chat_history: chatHistory
-            }),
-        });
+  getMedicineDetail: async (id) => {
+    const response = await apiClient.get(`/medicines/${id}`);
+    return response.data;
+  },
 
-        if (!response.ok) {
-            throw new Error(`Chat API error: ${response.status}`);
-        }
+  createMedicine: async (data) => {
+    const response = await apiClient.post("/medicines", data);
+    return response.data;
+  },
 
-        // Đọc SSE stream
-        const reader = response.body.getReader();
-        const decoder = new TextDecoder();
-        let buffer = '';
+  updateMedicine: async (id, data) => {
+    const response = await apiClient.put(`/medicines/${id}`, data);
+    return response.data;
+  },
 
-        while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
+  deleteMedicine: async (id) => {
+    const response = await apiClient.delete(`/medicines/${id}`);
+    return response.data;
+  },
 
-            buffer += decoder.decode(value, { stream: true });
+  // ── 💰 HÓA ĐƠN & BÁN HÀNG (POS) ──────────────────────────────────
+  createOrder: async (orderData) => {
+    const response = await apiClient.post("/orders", orderData);
+    return response.data;
+  },
 
-            // Parse SSE events (format: "data: {...}\n\n")
-            const lines = buffer.split('\n\n');
-            buffer = lines.pop(); // Giữ lại phần chưa hoàn chỉnh
+  getOrders: async () => {
+    const response = await apiClient.get("/orders");
+    return response.data;
+  },
 
-            for (const line of lines) {
-                const trimmed = line.trim();
-                if (trimmed.startsWith('data: ')) {
-                    try {
-                        const eventData = JSON.parse(trimmed.slice(6));
-                        onStep(eventData);
-                    } catch (e) {
-                        console.warn('Failed to parse SSE event:', trimmed);
-                    }
-                }
-            }
-        }
+  getOrderDetail: async (id) => {
+    const response = await apiClient.get(`/orders/${id}`);
+    return response.data;
+  },
 
-        // Parse remaining buffer
-        if (buffer.trim().startsWith('data: ')) {
-            try {
-                const eventData = JSON.parse(buffer.trim().slice(6));
-                onStep(eventData);
-            } catch (e) {
-                // Ignore incomplete data
-            }
-        }
-    },
+  deleteOrder: async (id) => {
+    const response = await apiClient.delete(`/orders/${id}`);
+    return response.data;
+  },
 
-    // ── UPLOAD PDF ────────────────────────────────────────────
-    uploadPDF: async (file) => {
-        const formData = new FormData();
-        formData.append('file', file);
-        const response = await axiosInstance.post('/upload', formData, {
-            headers: { 'Content-Type': 'multipart/form-data' },
-            timeout: 300000, // 5 phút cho PDF lớn (vision processing)
-        });
-        return response.data;
-    },
+  // ── 📊 DASHBOARD ────────────────────────────────────────────────
+  getDashboardStats: async () => {
+    const response = await apiClient.get("/dashboard/stats");
+    return response.data;
+  },
 
-    // ── QUẢN LÝ BỆNH NHÂN ───────────────────────────────────
+  // ── 🤖 TÍNH NĂNG AI ──────────────────────────────────────────────
+  scanPrescription: async (file) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    
+    const response = await axios.post(`${API_BASE_URL}/prescription/scan`, formData, {
+      headers: {
+        "Content-Type": "multipart/form-data",
+      },
+    });
+    return response.data;
+  },
 
-    checkPatient: async (cccd) => {
-        try {
-            const response = await axiosInstance.get(`/patients/check?cccd=${cccd}`);
-            return response.data;
-        } catch (error) {
-            if (error.response?.status === 404) return null;
-            throw error;
-        }
-    },
-
-    createPatient: async (data) => {
-        const response = await axiosInstance.post('/patients', data);
-        return response.data;
-    },
-
-    updatePatient: async (id, data) => {
-        const response = await axiosInstance.put(`/patients/${id}`, data);
-        return response.data;
-    },
-
-    deletePatient: async (id) => {
-        const response = await axiosInstance.delete(`/patients/${id}`);
-        return response.data;
-    },
-
-    addVisit: async (patientId, data) => {
-        const response = await axiosInstance.post(`/visits?benh_nhan_id=${patientId}`, data);
-        return response.data;
-    },
-
-    getPatients: async () => {
-        const response = await axiosInstance.get('/patients');
-        return response.data;
-    },
-
-    getPatientDetail: async (id) => {
-        const response = await axiosInstance.get(`/patients/${id}`);
-        return response.data;
-    },
-
-    searchPatients: async (query) => {
-        const response = await axiosInstance.get(`/search?q=${encodeURIComponent(query)}`);
-        return response.data;
-    },
+  checkInteraction: async (medicineIds) => {
+    const response = await apiClient.post("/prescription/check-interaction", {
+      medicine_ids: medicineIds,
+    });
+    return response.data;
+  },
+  
+  // Trả về URL API gốc (dành cho SSE stream hoặc hiển thị ảnh)
+  baseApiUrl: "http://localhost:8000",
 };

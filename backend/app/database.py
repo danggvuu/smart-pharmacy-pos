@@ -1,30 +1,31 @@
-from sqlalchemy import create_engine
+"""
+Database Module - Quản lý kết nối SQLite và session SQLAlchemy.
+"""
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker, declarative_base
-import os
-from dotenv import load_dotenv
+from app.config import DATABASE_URL
 
-# 1. Lấy đường dẫn tuyệt đối tới file .env
-base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-env_path = os.path.join(base_dir, ".env")
+# Thiết lập engine cho SQLite
+# check_same_thread: False cho phép SQLite chạy an toàn trên môi trường multi-thread của FastAPI
+connect_args = {}
+if DATABASE_URL.startswith("sqlite"):
+    connect_args["check_same_thread"] = False
 
-# 2. Load file .env theo đường dẫn cụ thể
-load_dotenv(dotenv_path=env_path)
+engine = create_engine(DATABASE_URL, connect_args=connect_args, pool_pre_ping=True)
 
-DATABASE_URL = os.getenv("DATABASE_URL")
+# Lắng nghe sự kiện để kích hoạt Foreign Key constraints cho SQLite
+if DATABASE_URL.startswith("sqlite"):
+    @event.listens_for(engine, "connect")
+    def set_sqlite_pragma(dbapi_connection, connection_record):
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
 
-# Debug: In ra để kiểm tra xem đã lấy được chưa (Xong thì xóa dòng này đi cũng được)
-print(f"DEBUG: DATABASE_URL is loaded: {DATABASE_URL is not None}")
-# --------------------
-
-if not DATABASE_URL:
-    raise ValueError("Chua tim thay DATABASE_URL trong file .env")
-
-# 3. Tạo kết nối
-engine = create_engine(DATABASE_URL, pool_pre_ping=True)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 
 def get_db():
+    """Dependency cung cấp db session cho các endpoint API."""
     db = SessionLocal()
     try:
         yield db

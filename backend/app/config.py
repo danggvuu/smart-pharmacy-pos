@@ -1,55 +1,33 @@
 """
-Config tập trung - Quản lý mọi biến môi trường và hằng số hệ thống.
-Tất cả cấu hình nằm ở đây, không rải rác trong các file khác.
+Configuration Module - Quản lý tất cả cấu hình và biến môi trường của hệ thống.
 """
 import os
 from dotenv import load_dotenv
 
-# ── Load .env ──────────────────────────────────────────────────────
+# Tìm đường dẫn gốc của backend
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 load_dotenv(dotenv_path=os.path.join(BASE_DIR, ".env"))
 
-# ── Google Gemini API ──────────────────────────────────────────────
+# ── API KEY & CONFIG GEMINI ──────────────────────────────────────────
 GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")
-GEMINI_BASE_URL = os.getenv("GEMINI_BASE_URL")  # Custom proxy URL (nếu có)
-GEMINI_MODEL = "gemini-2.5-flash"       # Model chính cho LLM calls
-GEMINI_TEMPERATURE = 0.3                # Thấp → trả lời chính xác, ít sáng tạo
+GEMINI_BASE_URL = os.getenv("GEMINI_BASE_URL")  # Dùng khi cấu hình custom proxy
+GEMINI_MODEL = "gemini-2.5-flash"
 
-# ── Database ───────────────────────────────────────────────────────
-DATABASE_URL = os.getenv("DATABASE_URL")
+# ── LOCAL LLM CONFIG (OLLAMA) ────────────────────────────────────────
+# Set thành True trong file .env để chuyển hoàn toàn sang dùng LLM chạy Offline trong máy
+USE_LOCAL_LLM = os.getenv("USE_LOCAL_LLM", "False").lower() == "true"
+OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
+OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen2.5:7b")
+OLLAMA_VISION_MODEL = os.getenv("OLLAMA_VISION_MODEL", "llava")
 
-# ── Embedding Model ────────────────────────────────────────────────
-# Model đa ngôn ngữ, hỗ trợ tiếng Việt tốt
-# 384 dimensions, chạy local trên CPU, miễn phí
-EMBEDDING_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
-EMBEDDING_DIMENSIONS = 384
+# ── DATABASE CONFIG ──────────────────────────────────────────────────
+# Mặc định sử dụng SQLite trong thư mục gốc của backend
+DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{os.path.join(BASE_DIR, 'pharmacy.db')}")
 
-# ── Semantic Chunking ──────────────────────────────────────────────
-# Ngưỡng cosine similarity để quyết định cắt chunk mới
-# Khi similarity giữa 2 câu liền kề < threshold → cắt
-CHUNK_SIMILARITY_THRESHOLD = 0.5
-CHUNK_MAX_CHARS = 1500              # Giới hạn max chars/chunk
-CHUNK_MIN_CHARS = 100               # Chunk quá ngắn sẽ merge với chunk kế
+# ── UPLOAD DIRECTORY FOR PRESCRIPTIONS ───────────────────────────────
+UPLOAD_DIR = os.path.join(BASE_DIR, "storage", "prescriptions")
+os.makedirs(UPLOAD_DIR, exist_ok=True)
 
-# ── Retrieval ──────────────────────────────────────────────────────
-RETRIEVAL_TOP_K = 5                 # Số chunks trả về khi search FAISS
-
-# ── Paths ──────────────────────────────────────────────────────────
-VECTOR_DB_PATH = os.path.join(BASE_DIR, "storage", "vector_db")
-PDF_DIR = os.path.join(BASE_DIR, "storage", "pdfs")
-LOG_DIR = os.path.join(BASE_DIR, "storage", "logs")
-FAISS_INDEX_NAME = "tcm_index"
-
-# ── Text-to-SQL Safety ────────────────────────────────────────────
-SQL_MAX_ROWS = 20                   # Giới hạn kết quả trả về
-SQL_TIMEOUT_SECONDS = 5             # Timeout cho SQL query
-
-# ── Conversation Memory ───────────────────────────────────────────
-CHAT_HISTORY_MAX_TURNS = 5          # Số turn gần nhất gửi cho LLM
-
-# ── Vision PDF ─────────────────────────────────────────────────────
-MIN_IMAGE_SIZE = 100                # Bỏ qua ảnh < 100x100 px (icon, bullet...)
-
-# ── Tạo thư mục cần thiết ─────────────────────────────────────────
-for _dir in [VECTOR_DB_PATH, PDF_DIR, LOG_DIR]:
-    os.makedirs(_dir, exist_ok=True)
+# ── SAFETY SETTINGS FOR SQL ──────────────────────────────────────────
+# Giới hạn số lượng bản ghi trả về cho truy vấn Text-to-SQL
+SQL_MAX_ROWS = 30

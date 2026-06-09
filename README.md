@@ -1,287 +1,122 @@
-# 🏥 Hệ thống Quản lý Phòng khám Đông Y
-### TCM Clinic Management System
+# 💊 Smart Pharmacy POS & AI Copilot (Hệ thống Quản lý Bán lẻ & Trợ lý AI Nhà thuốc)
 
-Hệ thống quản lý bệnh nhân tích hợp **AI Chatbot tư vấn Y học Đông Y**, sử dụng kiến trúc **Agentic RAG** (Retrieval-Augmented Generation) với Google Gemini và SQL Server.
+[English Version Below](#english-version)
 
----
-
-## ✨ Tính năng
-
-- 🏥 **Quản lý Bệnh nhân**: Thêm, xem, sửa, xóa hồ sơ bệnh nhân (auto-generated patient ID)
-- 📋 **Lịch sử Khám bệnh**: Theo dõi đầy đủ từng lượt khám của bệnh nhân
-- 🤖 **AI Chatbot Đông Y**: Tư vấn y học dựa trên sách Đông Y (RAG-powered)
-- 🔀 **Agentic RAG**: Intent Router tự động phân loại câu hỏi → route đúng nhánh xử lý
-- 👤 **Text-to-SQL**: Tra cứu bệnh nhân bằng ngôn ngữ tự nhiên
-- ⚡ **Pipeline Visualization**: Hiển thị realtime quy trình xử lý AI qua SSE
-- 📚 **Document Management**: Upload và quản lý tài liệu PDF y học
-- 🔍 **Smart Search**: Tìm kiếm bệnh nhân theo tên, CCCD, triệu chứng
-- 💬 **Persistent Chat**: Lưu lịch sử chat tự động với localStorage
-- ✨ **Markdown Support**: Hiển thị response từ AI với format markdown
-- 🌐 **Tiếng Việt**: Full support tiếng Việt
+Hệ thống quản lý nhà thuốc toàn diện (Full-stack Pharmacy POS) tích hợp **Trợ lý AI chuyên dụng (AI Copilot)** hỗ trợ dược sĩ tra cứu báo cáo, kiểm tra tương tác thuốc chéo, và số hóa đơn thuốc từ ảnh chụp.
 
 ---
 
-## 🛠️ Tech Stack
+## 🌟 Các Tính Năng Cốt Lõi
 
-### Backend
-| Thành phần | Công nghệ |
-|---|---|
-| **Framework** | FastAPI |
-| **Database** | SQL Server (SQLAlchemy ORM + pyodbc) |
-| **LLM** | Google Gemini 2.5 Flash (hỗ trợ custom proxy) |
-| **Embedding** | sentence-transformers (paraphrase-multilingual-MiniLM-L12-v2, 384d, local) |
-| **Vector DB** | FAISS (IndexFlatIP, cosine similarity) |
-| **PDF Reader** | PyMuPDF (fitz) |
-| **Vision** | Gemini Vision (mô tả ảnh y học) |
-| **Chunking** | Semantic Chunking tự viết (embedding-based) |
-| **Python** | 3.11+ |
+### 1. Bán Hàng Tại Quầy (POS Desk)
+*   **Điều chỉnh giá linh hoạt**: Cho phép dược sĩ sửa giá trực tiếp trên từng sản phẩm trong giỏ hàng (`GiaBanCustom`). Hệ thống tự động tính toán lại hóa đơn và lưu thông tin giá bán thực tế (`GiaBanLucMua`) vào cơ sở dữ liệu.
+*   **Quy đổi đơn vị tự động**: Tự động bóc tách quy cách đóng gói (ví dụ: *Hộp 10 vỉ x 10 viên*) bằng Regex để tính toán đơn giá tương ứng khi bán theo Vỉ hoặc Viên, đồng thời trừ kho chính xác theo đơn vị nhỏ nhất (viên).
 
-### Frontend
-| Thành phần | Công nghệ |
-|---|---|
-| **Framework** | React 18+ với Vite |
-| **Routing** | React Router v6 |
-| **Styling** | Tailwind CSS |
-| **Icons** | Lucide React |
-| **HTTP Client** | Axios |
-| **Markdown** | react-markdown + remark-gfm |
+### 2. Trợ Lý Dược Sĩ AI (SSE Chatbot)
+*   **Phân luồng ý định (Query Routing)**: Tự động phân loại câu hỏi của dược sĩ thành các luồng xử lý chuyên biệt (`PHARMACY_SQL` để tra cứu số liệu, `DRUG_QA` để tư vấn dược lý, `GENERAL` để hội thoại thông thường).
+*   **Dịch ngôn ngữ tự nhiên sang SQL (Text-to-SQL)**: Tra cứu kho hàng, doanh thu trực tiếp bằng câu hỏi tự nhiên. Tích hợp các lớp bảo mật nghiêm ngặt (chỉ cho phép `SELECT`, chặn ký tự `;` gây SQL Injection, và ép `LIMIT` bảo vệ tài nguyên).
+*   **Cảnh báo tương tác thuốc lai ghép (Hybrid Safety Checker)**:
+    *   *Lớp 1 (Rule-based)*: Code cứng so khớp hoạt chất để phát hiện ngay lập tức các tương tác nguy hiểm tính mạng (quá liều Paracetamol, dùng chồng chéo NSAIDs, phối hợp NSAID + Thuốc chống đông máu).
+    *   *Lớp 2 (LLM-based)*: Sử dụng Gemini để tư vấn thêm về các tương tác phụ và cách hướng dẫn bệnh nhân.
+*   **Số hóa đơn thuốc (Prescription OCR)**: Sử dụng Gemini Vision phân tích ảnh chụp đơn thuốc của bác sĩ, bóc tách thông tin bệnh nhân/bác sĩ/danh sách thuốc và tự động ánh xạ (map) với SKU thực tế trong kho hàng.
+*   **Đồ thị luồng suy luận thời gian thực**: Sử dụng giao thức **Server-Sent Events (SSE)** để hiển thị trực quan các bước xử lý của AI trên giao diện frontend.
+
+### 3. Tối Ưu Hiệu Năng & Kiểm Thử
+*   **Redis/In-Memory Caching**: Cache các dữ liệu thống kê Dashboard ít thay đổi. Tự động giải phóng cache (Cache Invalidation) khi có thay đổi dữ liệu (tạo hóa đơn mới, cập nhật kho thuốc).
+*   **Bộ Test tự động**:
+    *   *Backend*: Viết bằng **PyTest** kiểm thử toàn bộ API, luồng trừ kho và cache.
+    *   *Frontend*: Viết bằng **Node.js** kiểm thử giải thuật tách chiết quy cách và tính toán giỏ hàng.
 
 ---
 
-## 🏗️ Kiến trúc AI Pipeline
+## 🛠️ Công Nghệ Sử Dụng
 
-## 📋 Prerequisites
-
-- **Python 3.11+**
-- **Node.js 18+ và npm**
-- **SQL Server** (hoặc SQL Server Express)
-- **ODBC Driver 17 for SQL Server** ([Download](https://learn.microsoft.com/en-us/sql/connect/odbc/download-odbc-driver-for-sql-server))
-- **Google Gemini API Key** ([Lấy tại đây](https://aistudio.google.com/apikey)) hoặc custom Gemini proxy
+*   **Backend**: FastAPI, SQLAlchemy (SQLite), Redis Caching, Google GenAI SDK (Gemini API).
+*   **Frontend**: React.js (Vite), Vanilla CSS, Lucide Icons.
+*   **Kiểm thử**: PyTest (Backend), Jest/Node assertions (Frontend).
 
 ---
 
-## 🚀 Quick Start
+## 🚀 Hướng Dẫn Cài Đặt & Chạy Dự Án
 
-### 1. Clone Repository
-
-```bash
-git clone <repository-url>
-cd dotor_chatbot
-```
-
-### 2. Database Setup
-
-1. Mở SQL Server Management Studio (SSMS)
-2. Tạo database mới hoặc chạy script:
-   ```
-   backend/storage/tcm_clinic.sql
-   ```
-
-### 3. Backend Setup
-
+### 1. Cấu hình Backend
+Di chuyển vào thư mục backend, tạo môi trường ảo và cài đặt thư viện:
 ```bash
 cd backend
-
-# Tạo virtual environment
-python -m venv venv
-
-# Activate
-venv\Scripts\activate          # Windows
-# source venv/bin/activate     # Linux/Mac
-
-# Install dependencies
+python3 -m venv venv
+source venv/bin/activate
 pip install -r requirements.txt
-
-# Tạo file .env (xem phần Environment Variables bên dưới)
 ```
 
-### 4. Frontend Setup
+Tạo file `.env` từ file `.env.example` và cấu hình API Key của bạn:
+```env
+GOOGLE_API_KEY=your_gemini_api_key_here
+```
 
+Khởi tạo cơ sở dữ liệu SQLite và import dữ liệu mẫu (1327 sản phẩm dược phẩm):
 ```bash
-cd frontend
+python3 import_data.py
+```
+
+Khởi chạy server FastAPI:
+```bash
+python3 -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+```
+
+### 2. Cấu hình Frontend
+Di chuyển vào thư mục frontend và khởi chạy:
+```bash
+cd ../frontend
 npm install
 npm run dev
 ```
+Giao diện sẽ chạy tại địa chỉ: `http://localhost:5173`.
 
-Frontend chạy tại `http://localhost:5173`
-
-### 5. Start Backend
-
-```bash
-cd backend
-python -m app.main
-```
-
-Backend API chạy tại `http://localhost:8000`
-
-> **Lưu ý:** Lần đầu chạy, hệ thống sẽ tự động tải model embedding (~120MB) và nạp PDF từ `storage/pdfs/` vào Vector DB.
+### 3. Chạy Kiểm Thử (Tests)
+*   **Backend tests (PyTest)**:
+    ```bash
+    PYTHONPATH=. pytest tests/test_api.py
+    ```
+*   **Frontend tests (Node.js)**:
+    ```bash
+    node src/utils/cartUtils.test.js
+    ```
 
 ---
 
-## ⚙️ Environment Variables
+<a name="english-version"></a>
 
-Tạo file `backend/.env`:
+# 💊 Smart Pharmacy POS & AI Copilot
 
-### Cách 1: Dùng Google API trực tiếp
+A comprehensive, full-stack pharmacy management system (POS) integrated with a **specialized AI Copilot** designed to assist pharmacists with real-time sales price overrides, natural language database queries, clinical safety alerts, and handwritten prescription scanning (OCR).
 
-```env
-DATABASE_URL=mssql+pyodbc://user:password@SERVER/TCM_Clinic?driver=ODBC+Driver+17+for+SQL+Server
-GOOGLE_API_KEY=AIzaSy...your_key_here
-```
+## 🌟 Key Features
+1.  **POS Cashier Desk**: Inline custom price overrides, automatic packaging unit conversions (Box $\rightarrow$ Blister $\rightarrow$ Tablet) using Regex parser, and accurate stock decrements.
+2.  **AI Copilot (SSE Chatbot)**:
+    *   *Intent Routing*: Classifies user questions into SQL queries, Medical QA, or general chat.
+    *   *Text-to-SQL*: Query sales revenue and database inventories using natural language safely (read-only enforcement, limits resource consumption, anti-SQL injection).
+    *   *Hybrid Clinical Checker*: Hardcoded clinical rules filter active safety hazards (e.g., Paracetamol/NSAID duplication, anticoagulant interactions) before invoking Gemini for details.
+    *   *Prescription OCR*: Scans prescription images, parses metadata, and maps medical items to database SKUs.
+    *   *Real-time SSE Pipeline Graph*: Employs Server-Sent Events (SSE) to render live AI reasoning stages on the UI.
+3.  **Performance & Testing**:
+    *   *Caching*: Redis / in-memory cache for dashboard analytics with automatic invalidation on database modifications.
+    *   *Automation*: Automated PyTest integration test coverage for backend and Jest/Node.js testing for frontend pricing math.
 
-### Cách 2: Dùng Custom Proxy
-
-```env
-DATABASE_URL=mssql+pyodbc://user:password@SERVER/TCM_Clinic?driver=ODBC+Driver+17+for+SQL+Server
-GEMINI_BASE_URL=https://your-proxy.example.com/gemini
-GEMINI_API_KEY=your_proxy_key
-```
-
-> Hệ thống tự động phát hiện: nếu có `GEMINI_BASE_URL` → dùng proxy, nếu không → dùng Google API chính thức.
-
----
-
-## 📁 Project Structure
-
-```
-dotor_chatbot/
-├── backend/
-│   ├── app/
-│   │   ├── __init__.py
-│   │   ├── main.py              # FastAPI app & API endpoints
-│   │   ├── config.py            # Cấu hình tập trung
-│   │   ├── database.py          # Database connection & session
-│   │   ├── models.py            # SQLAlchemy ORM models
-│   │   ├── schemas.py           # Pydantic schemas
-│   │   ├── gemini_client.py     # Gemini client (proxy support)
-│   │   ├── ai_service.py        # Orchestrator + SSE streaming
-│   │   ├── intent_router.py     # Phân loại câu hỏi (few-shot)
-│   │   ├── medical_rag.py       # RAG pipeline cho y học
-│   │   ├── patient_sql.py       # Text-to-SQL cho bệnh nhân
-│   │   ├── pdf_processor.py     # Semantic Chunking + Vision
-│   │   ├── embedding_service.py # Local embedding model
-│   │   ├── vector_store.py      # FAISS vector store
-│   │   └── logger_service.py    # Structured logging
-│   ├── storage/
-│   │   ├── pdfs/                # PDF tài liệu y học
-│   │   ├── vector_db/           # FAISS index (auto-generated)
-│   │   ├── logs/                # Log files (JSON, rotate daily)
-│   │   └── tcm_clinic.sql       # Database schema
-│   ├── requirements.txt
-│   └── .env                     # Config (không commit!)
-│
-└── frontend/
-    ├── src/
-    │   ├── components/
-    │   │   ├── ChatInterface.jsx    # Chat AI + Pipeline Graph
-    │   │   ├── PipelineGraph.jsx    # Visualize AI pipeline
-    │   │   ├── PatientForm.jsx      # Form thêm bệnh nhân
-    │   │   ├── PatientList.jsx      # Danh sách + Sửa/Xóa
-    │   │   ├── PDFUpload.jsx        # Upload tài liệu PDF
-    │   │   └── Sidebar.jsx          # Navigation sidebar
-    │   ├── services/
-    │   │   └── api.js               # API client functions
-    │   ├── App.jsx
-    │   └── main.jsx
-    ├── package.json
-    ├── tailwind.config.js
-    └── vite.config.js
-```
-
----
-
-## 📖 Hướng dẫn sử dụng
-
-### 1. Quản lý Bệnh nhân
-
-**Thêm bệnh nhân mới:**
-1. Click menu **Khám mới** (sidebar trái)
-2. Mã bệnh nhân tự động load (VD: BN00050)
-3. Điền đầy đủ thông tin (tất cả các ô đều bắt buộc)
-4. Click **Lưu Hồ sơ**
-
-**Xem / Sửa / Xóa:**
-1. Click menu **Bệnh nhân**
-2. Mỗi bệnh nhân hiển thị 1 dòng với thông tin mới nhất
-3. Click 👁️ **Chi tiết** để xem lịch sử khám
-4. Click ✏️ **Sửa** để chỉnh sửa thông tin
-5. Click 🗑️ **Xóa** để xóa bệnh nhân (có xác nhận)
-
-**Tìm kiếm:**
-- Nhập từ khóa vào ô search (tên, CCCD, triệu chứng)
-- Hệ thống tìm kiếm trong tất cả lịch sử khám
-
-### 2. Sử dụng AI Chatbot
-
-**Hỏi chatbot:**
-1. Click menu **Tư vấn AI**
-2. Nhập câu hỏi → Enter hoặc click gửi
-3. Theo dõi **Pipeline Graph** bên phải (hiển thị realtime từng bước xử lý)
-
-**Ví dụ câu hỏi:**
-- 🏥 Y học: *"Cách chữa đau đầu theo Đông Y?"*, *"Bài thuốc Quy tỳ thang gồm gì?"*
-- 👤 Bệnh nhân: *"Bệnh nhân Nguyễn Văn A?"*, *"Ai bị chứng Tý?"*
-- 💬 Chung: *"Xin chào"*, *"Bạn là ai?"*
-
-**Xóa lịch sử:** Click icon 🗑️ góc phải để reset chat
-
-### 3. Upload Tài liệu
-
-1. Click menu **Tài liệu**
-2. Chọn file PDF (sách Y học Đông Y)
-3. Click **Upload** → đợi hệ thống xử lý
-4. Chatbot sẽ tự động học từ tài liệu mới
-
-> **Lưu ý:** Khi backend khởi động, nếu chưa có Vector DB, hệ thống tự động nạp tất cả PDF từ `storage/pdfs/`.
-
----
-
-## 📊 Logging
-
-Log được ghi ở **2 nơi**:
-
-| Đầu ra | Đường dẫn | Format |
-|---|---|---|
-| Console | Terminal | `HH:MM:SS │ INFO │ 🔀 Router: ...` |
-| File | `storage/logs/ai_pipeline.log` | JSON structured, rotate 30 ngày |
-
-Các loại log: Intent Router, FAISS Retrieval, LLM Call, Text-to-SQL, PDF Processing, Errors.
-
----
-
-## 🔧 Troubleshooting
-
-| Lỗi | Giải pháp |
-|---|---|
-| `DATABASE_URL not found` | Kiểm tra file `.env` trong `backend/` |
-| `Cannot connect to SQL Server` | Verify connection string, ODBC Driver 17 |
-| `413 Request Entity Too Large` | Proxy nginx limit — ảnh PDF đã tự resize (800px) |
-| `Vector store not found` | Đặt PDF vào `storage/pdfs/` → restart backend |
-| `Module not found` | `venv\Scripts\activate` → `pip install -r requirements.txt` |
-| Frontend không connect | Backend phải chạy port 8000, check `vite.config.js` proxy |
-
----
-
-## ⚠️ Limitations & Future Work
-
-### Limitations
-- **Bảo mật dữ liệu bệnh nhân**: Thông tin bệnh nhân được gửi lên Gemini API qua cloud khi sử dụng Text-to-SQL. Chưa đạt chuẩn HIPAA cho triển khai y tế thực tế.
-- **Phụ thuộc API bên ngoài**: Phụ thuộc Gemini API, có thể bị rate limit hoặc gián đoạn.
-- **PDF Encoding**: Một số PDF tiếng Việt có thể gặp vấn đề encoding.
-
-### Future Work
-- Ẩn danh hóa dữ liệu bệnh nhân trước khi gửi lên LLM
-- Tích hợp LLM local (Ollama) cho luồng bệnh nhân
-- Authentication & Authorization
-- Export báo cáo PDF
-- Dashboard analytics
-- Mobile app (React Native)
-- Voice input cho chatbot
-
----
-
-## 📄 License
-
-©Saonumi - Đông Y Việt Nam
-
-**Tác giả:** Nguyễn Ngọc Sáng
+## 🚀 Quick Start
+1.  **Backend Setup**:
+    ```bash
+    cd backend
+    python3 -m venv venv && source venv/bin/activate
+    pip install -r requirements.txt
+    python3 import_data.py
+    python3 -m uvicorn app.main:app --reload
+    ```
+2.  **Frontend Setup**:
+    ```bash
+    cd frontend
+    npm install
+    npm run dev
+    ```
+3.  **Running Tests**:
+    *   Backend: `PYTHONPATH=. pytest tests/test_api.py`
+    *   Frontend: `node src/utils/cartUtils.test.js`
